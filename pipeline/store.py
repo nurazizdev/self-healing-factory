@@ -56,6 +56,11 @@ def record_run(source: str, status: str, rows: int, detail: str = ""):
     c.execute("INSERT INTO runs(source,status,rows,detail) VALUES(?,?,?,?)",
               (source, status, rows, detail))
     c.commit(); c.close()
+    try:
+        from pipeline import port_sync
+        port_sync.report_run(source, status, rows, detail)
+    except Exception:
+        pass  # Port is the control room, not a dependency; it can never kill a run
 
 
 def all_listings(source: str | None = None) -> list[dict]:

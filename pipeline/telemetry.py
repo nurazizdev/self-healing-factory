@@ -5,12 +5,25 @@ Track B (teammate) owns exporter config + SigNoz dashboards.
 
 If OTel env vars are absent everything degrades to console output, so the
 pipeline still runs and demos standalone. Telemetry can never kill the factory.
+
+Track B integration (done): when OTEL_EXPORTER_OTLP_ENDPOINT is set, this file
+bootstraps the SDK providers + OTLP exporters itself and force-flushes at exit,
+because the pipeline is a short-lived CLI and batched spans would otherwise be
+dropped on process exit.
 """
 from __future__ import annotations
-import os, sys, time
+import atexit, os, sys, time
 from contextlib import contextmanager
+from pathlib import Path
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+except Exception:
+    pass
 
 # ---- FROZEN NAMES. Do not rename without telling Track B. -------------------
+SPAN_RUN       = "scrape.run"      # root span; broken/repaired events attach here
 SPAN_FETCH     = "scrape.fetch"
 SPAN_VALIDATE  = "scrape.validate"
 SPAN_REPAIR    = "scrape.repair"
@@ -26,10 +39,35 @@ M_REPAIRS      = "scraper_repairs_total"
 _ENABLED = False
 _tracer = None
 _meters: dict = {}
+_providers: list = []
 
 try:
     if os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):
         from opentelemetry import trace, metrics
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+        from opentelemetry.sdk.metrics import MeterProvider
+        from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+
+        proto = os.getenv("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc").lower()
+        if proto.startswith("http"):
+            from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+            from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+        else:
+            from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import OTLPSpanExporter
+            from opentelemetry.exporter.otlp.proto.grpc.metric_exporter import OTLPMetricExporter
+
+        _res = Resource.create({"service.name": os.getenv("OTEL_SERVICE_NAME", "defex-watch")})
+        _tp = TracerProvider(resource=_res)
+        _tp.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+        trace.set_tracer_provider(_tp)
+        _mp = MeterProvider(resource=_res, metric_readers=[
+            PeriodicExportingMetricReader(OTLPMetricExporter(), export_interval_millis=5000)])
+        metrics.set_meter_provider(_mp)
+        _providers = [_tp, _mp]
+        atexit.register(lambda: [p.shutdown() for p in _providers])
+
         _tracer = trace.get_tracer("defex-watch.pipeline")
         _m = metrics.get_meter("defex-watch.pipeline")
         _meters = {
@@ -80,7 +118,13 @@ def event(name: str, **attrs):
     auto-repair events show up as first-class signals, not buried log lines'."""
     if _ENABLED:
         from opentelemetry import trace
-        trace.get_current_span().add_event(name, {k: str(v) for k, v in attrs.items()})
+        cur = trace.get_current_span()
+        if cur.get_span_context().is_valid:
+            cur.add_event(name, {k: str(v) for k, v in attrs.items()})
+        else:
+            # no active span (event fired outside the run) -> carry it on its own span
+            with _tracer.start_as_current_span(name) as s:
+                s.add_event(name, {k: str(v) for k, v in attrs.items()})
     _log("event", name, attrs)
 
 

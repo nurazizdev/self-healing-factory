@@ -12,7 +12,7 @@ All three END with a rules file rewritten on disk, so the repair is a reviewable
 artifact (git diff) rather than a runtime hack.
 """
 from __future__ import annotations
-import json, re, shlex, subprocess
+import json, re, shlex, shutil, subprocess
 from bs4 import BeautifulSoup
 from pipeline import sources, adapters
 from pipeline import telemetry as t
@@ -109,9 +109,12 @@ CURRENT HTML:
 def agent_repair(source: str, rules: dict, html: str) -> tuple[bool, str]:
     """Claude Code headless rewrites the rules file. Requires `claude` on PATH."""
     prompt = AGENT_PROMPT.format(source=source, html=html[:12000])
+    claude_bin = shutil.which("claude")  # resolves claude.cmd on Windows too
+    if not claude_bin:
+        return False, "agent: `claude` CLI not on PATH; use --engine heuristic"
     try:
         proc = subprocess.run(
-            ["claude", "-p", prompt, "--permission-mode", "acceptEdits"],
+            [claude_bin, "-p", prompt, "--permission-mode", "acceptEdits"],
             capture_output=True, text=True, timeout=180)
     except FileNotFoundError:
         return False, "agent: `claude` CLI not on PATH; use --engine heuristic"

@@ -49,6 +49,13 @@ def validate(source: str, rows: list[dict]) -> tuple[list[Listing], ValidationRe
 
 
 def cmd_scrape(args) -> int:
+    # root span so scraper.broken / scraper.repaired events always have a live
+    # span to attach to (events on an ended/no span are silently dropped by OTel)
+    with t.span(t.SPAN_RUN, source=args.source):
+        return _scrape_inner(args)
+
+
+def _scrape_inner(args) -> int:
     source = args.source
     rules = sources.load(source)
     try:

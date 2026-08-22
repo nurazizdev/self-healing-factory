@@ -1,31 +1,41 @@
-.PHONY: install lab scrape validate repair mutate restore serve demo status clean
+.PHONY: install lab scrape validate repair mutate restore serve demo status approve port clean
+
+# venv python, cross-platform (Windows Scripts/ vs POSIX bin/), fallback to PATH
+PY := $(shell test -x .venv/Scripts/python.exe && echo .venv/Scripts/python.exe \
+	|| (test -x .venv/bin/python && echo .venv/bin/python || echo python))
 
 install:
-	pip install -r requirements.txt
+	$(PY) -m pip install -r requirements.txt
 
 lab:            ## start the controlled break target (run in its own terminal)
-	python lab/server.py
+	$(PY) lab/server.py
 
 scrape:         ## fetch + validate + auto-heal + store
-	python -m pipeline.run scrape --source $(or $(SOURCE),lab)
+	$(PY) -m pipeline.run scrape --source $(or $(SOURCE),lab)
 
 validate:
-	python -m pipeline.run validate --source $(or $(SOURCE),lab)
+	$(PY) -m pipeline.run validate --source $(or $(SOURCE),lab)
 
 repair:
-	python -m pipeline.run repair --source $(or $(SOURCE),lab) --engine $(or $(ENGINE),heuristic)
+	$(PY) -m pipeline.run repair --source $(or $(SOURCE),lab) --engine $(or $(ENGINE),heuristic)
 
 mutate:         ## break the target page on purpose (structure v1 -> v2)
-	python lab/server.py v2
+	$(PY) lab/server.py v2
 
 restore:        ## put the page back to v1
-	python lab/server.py v1
+	$(PY) lab/server.py v1
 
 serve:          ## the app
-	uvicorn app.main:app --port 8000 --reload
+	$(PY) -m uvicorn app.main:app --port 8000 --reload
 
 status:
-	python -m pipeline.run status
+	$(PY) -m pipeline.run status
+
+approve:        ## human gate: accept the repair, release it, tell Port + SigNoz
+	$(PY) scripts/approve.py --source $(or $(SOURCE),lab)
+
+port:           ## bootstrap the Port workspace (blueprints, action, catalog)
+	$(PY) scripts/port_bootstrap.py
 
 demo:           ## the whole story, end to end, unattended
 	bash scripts/demo.sh

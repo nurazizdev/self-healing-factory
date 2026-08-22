@@ -1,6 +1,6 @@
 {
   "source": "lab",
-  "url": "http://localhost:8099/lab",
+  "url": "http://127.0.0.1:8099/lab",
   "adapter": "local",
   "version": 1,
   "selectors": {

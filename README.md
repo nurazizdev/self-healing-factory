@@ -55,6 +55,8 @@ thing again on the healed selectors to prove it is repeatable rather than rehear
 | `make repair ENGINE=agent` | force a repair using Claude Code instead of the heuristic |
 | `make serve` | the app on :8000 |
 | `make status` | recent runs, row counts, OTel state |
+| `make approve` | human gate: release the repair, tell Port + SigNoz |
+| `make port` | bootstrap the Port workspace (blueprints, approval action, catalog) |
 | `make demo` | the full story, one command |
 
 Exit codes are load-bearing so Port can trigger runs and read results:
