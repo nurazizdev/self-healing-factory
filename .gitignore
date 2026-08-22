@@ -1,0 +1,8 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+data/raw/*.json
+data/watch.db
+lab/templates/_serving.html
+.rules_backup/

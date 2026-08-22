@@ -1,0 +1,13 @@
+{
+  "source": "lab",
+  "url": "http://localhost:8099/lab",
+  "adapter": "local",
+  "version": 1,
+  "selectors": {
+    "row": "table.products tbody tr",
+    "name": "td.product-name",
+    "price": "td.product-price",
+    "stock": "td.product-stock"
+  },
+  "notes": "Controlled break/heal target. Structure v1: flat table with semantic classes."
+}

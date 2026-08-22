@@ -1,0 +1,14 @@
+{
+  "source": "competitor_a",
+  "url": "REPLACE_WITH_REAL_URL",
+  "adapter": "scraper_studio",
+  "version": 1,
+  "collector_id": "",
+  "command": "bdata scraper run {collector_id} {url} --pretty",
+  "field_map": {
+    "name": "title",
+    "price": "price",
+    "stock": "availability"
+  },
+  "notes": "Real source via Bright Data Scraper Studio. Fill collector_id after `bdata scraper create`."
+}

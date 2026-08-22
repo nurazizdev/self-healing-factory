@@ -1,0 +1,140 @@
+"""The factory floor: fetch -> validate -> (break? -> repair -> re-validate) -> store.
+
+    python -m pipeline.run scrape   [--source lab] [--no-repair]
+    python -m pipeline.run validate [--source lab]
+    python -m pipeline.run repair   [--source lab] [--engine heuristic|agent|brightdata]
+    python -m pipeline.run status
+
+Exit codes: 0 ok, 2 broken and unrepaired, 3 repaired but awaiting approval.
+CI-friendly on purpose so Port can trigger it and read the result.
+"""
+from __future__ import annotations
+import argparse, json, pathlib, sys, datetime
+from pydantic import ValidationError
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+
+from schemas.listing import Listing, ValidationReport
+from pipeline import sources, adapters, store, repair as repair_mod
+from pipeline import telemetry as t
+
+RAW = pathlib.Path(__file__).resolve().parent.parent / "data" / "raw"
+
+
+def fetch(source: str) -> tuple[list[dict], str | None]:
+    rules = sources.load(source)
+    ad = adapters.get(rules.get("adapter", "local"))
+    with t.span(t.SPAN_FETCH, source=source, adapter=ad.name):
+        html = ad.fetch_html(rules) if hasattr(ad, "fetch_html") else None
+        rows = ad.extract(rules, html)
+        RAW.mkdir(parents=True, exist_ok=True)
+        ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        (RAW / f"{source}_{ts}.json").write_text(json.dumps(rows, indent=2))
+    return rows, html
+
+
+def validate(source: str, rows: list[dict]) -> tuple[list[Listing], ValidationReport]:
+    good, errs = [], []
+    with t.span(t.SPAN_VALIDATE, source=source, row_count=len(rows)):
+        for r in rows:
+            try:
+                good.append(Listing(source=source, name=r.get("name"),
+                                    price_usd=r.get("price"),
+                                    in_stock=r.get("in_stock", True), url=r.get("url")))
+            except (ValidationError, TypeError) as e:
+                errs.append(str(e).split("\n")[0][:160])
+        rep = ValidationReport(source=source, total_rows=len(rows),
+                               valid_rows=len(good), errors=errs[:5])
+    return good, rep
+
+
+def cmd_scrape(args) -> int:
+    source = args.source
+    rules = sources.load(source)
+    try:
+        rows, html = fetch(source)
+    except Exception as e:
+        t.event(t.EVENT_BROKEN, source=source, reason=f"fetch failed: {e}")
+        t.incr(t.M_FAILURES, source=source)
+        store.record_run(source, "broken", 0, str(e)[:300])
+        print(f"\n  FETCH FAILED: {e}\n", file=sys.stderr)
+        return 2
+
+    good, rep = validate(source, rows)
+
+    if rep.broken:
+        t.event(t.EVENT_BROKEN, source=source, reason=rep.reason(),
+                rows_found=rep.total_rows, rows_valid=rep.valid_rows)
+        t.incr(t.M_FAILURES, source=source)
+        store.record_run(source, "broken", rep.valid_rows, rep.reason())
+        print(f"\n  *** SCRAPER BROKEN: {source} -- {rep.reason()} ***\n")
+
+        if args.no_repair:
+            return 2
+
+        ok, detail = repair_mod.attempt(source, rules, html, engine=args.engine)
+        if not ok:
+            store.record_run(source, "repair_failed", 0, detail[:300])
+            print(f"  repair did not succeed: {detail}", file=sys.stderr)
+            return 2 if "pending" not in detail.lower() else 3
+
+        rows, html = fetch(source)
+        good, rep = validate(source, rows)
+        if rep.broken:
+            store.record_run(source, "repair_failed", rep.valid_rows, "still broken after repair")
+            return 2
+        t.event(t.EVENT_REPAIRED, source=source, detail=detail[:200],
+                rows_recovered=rep.valid_rows)
+        t.incr(t.M_REPAIRS, source=source)
+        store.record_run(source, "repaired", rep.valid_rows, detail[:300])
+        print(f"\n  *** SELF-HEALED: {source} recovered {rep.valid_rows} rows ***\n")
+
+    n = store.upsert(good)
+    t.incr(t.M_ROWS, n, source=source)
+    store.record_run(source, "ok", n, "")
+    print(f"  {source}: {n} rows ingested, schema clean")
+    return 0
+
+
+def cmd_validate(args) -> int:
+    rows, _ = fetch(args.source)
+    good, rep = validate(args.source, rows)
+    print(json.dumps(rep.model_dump(), indent=2))
+    return 2 if rep.broken else 0
+
+
+def cmd_repair(args) -> int:
+    rules = sources.load(args.source)
+    ad = adapters.get(rules.get("adapter", "local"))
+    html = ad.fetch_html(rules) if hasattr(ad, "fetch_html") else None
+    ok, detail = repair_mod.attempt(args.source, rules, html, engine=args.engine)
+    print(detail)
+    return 0 if ok else 2
+
+
+def cmd_status(args) -> int:
+    print(f"sources: {sources.list_sources()}")
+    print(f"otel:    {'LIVE -> SigNoz' if t.enabled() else 'console fallback (no OTEL endpoint set)'}")
+    print(f"rows:    {len(store.all_listings())}")
+    for r in store.recent_runs(8):
+        print(f"  {r['at']}  {r['source']:<14} {r['status']:<14} rows={r['rows']}")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="pipeline")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, fn in [("scrape", cmd_scrape), ("validate", cmd_validate), ("repair", cmd_repair)]:
+        p = sub.add_parser(name)
+        p.add_argument("--source", default="lab")
+        p.add_argument("--engine", default="heuristic",
+                       choices=["heuristic", "agent", "brightdata"])
+        p.add_argument("--no-repair", action="store_true")
+        p.set_defaults(fn=fn)
+    sub.add_parser("status").set_defaults(fn=cmd_status)
+    args = ap.parse_args()
+    sys.exit(args.fn(args))
+
+
+if __name__ == "__main__":
+    main()

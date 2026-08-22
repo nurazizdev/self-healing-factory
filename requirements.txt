@@ -1,0 +1,12 @@
+pydantic>=2.7
+requests>=2.31
+beautifulsoup4>=4.12
+lxml>=5.0
+fastapi>=0.110
+uvicorn[standard]>=0.29
+jinja2>=3.1
+python-dotenv>=1.0
+# OTel (teammate's lane, safe to install now)
+opentelemetry-api>=1.24
+opentelemetry-sdk>=1.24
+opentelemetry-exporter-otlp>=1.24
