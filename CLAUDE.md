@@ -51,10 +51,13 @@ the CLI backs off and retries automatically, so let it sit rather than re-runnin
 
 ```bash
 make lab        # terminal 1: controlled break target on :8099
-make scrape     # fetch -> validate -> auto-heal if broken -> store
+make scrape     # fetch -> validate -> auto-heal if broken -> quarantine -> store
 make mutate     # break the target page on purpose (structure v1 -> v2)
 make restore    # put it back
+make approve    # human gate: release the repair, tell Port + SigNoz + Bright Data
+make port       # bootstrap the Port workspace (blueprints, action, services, catalog)
 make serve      # the app on :8000
+make test       # offline tests: heal, schema tripwire, broken threshold
 make demo       # the entire narrative, unattended, for the video
 make status     # what the factory has recorded
 ```

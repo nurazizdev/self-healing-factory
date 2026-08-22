@@ -131,16 +131,16 @@ def agent_repair(source: str, rules: dict, html: str) -> tuple[bool, str]:
     return True, f"agent rewrote selectors => {after['selectors']}"
 
 
-def brightdata_repair(source: str, rules: dict, html: str | None) -> tuple[bool, str]:
+def brightdata_repair(source: str, rules: dict, html: str | None, reason: str = "") -> tuple[bool, str]:
     ad = adapters.get("scraper_studio")
-    ok, detail = ad.heal(rules)
+    ok, detail = ad.heal(rules, reason=reason)
     return ok, f"bright data self-heal: {detail}"
 
 
-def attempt(source: str, rules: dict, html: str | None, engine: str = "heuristic"):
+def attempt(source: str, rules: dict, html: str | None, engine: str = "heuristic", reason: str = ""):
     with t.span(t.SPAN_REPAIR, source=source, engine=engine):
         if engine == "brightdata":
-            return brightdata_repair(source, rules, html)
+            return brightdata_repair(source, rules, html, reason=reason)
         if html is None:
             return False, f"{engine}: no HTML available for this adapter"
         if engine == "agent":
@@ -150,4 +150,10 @@ def attempt(source: str, rules: dict, html: str | None, engine: str = "heuristic
             # agent is best-effort; heuristic is the safety net during a live demo
             ok2, d2 = heuristic_repair(source, sources.load(source), html)
             return ok2, f"{detail} | fell back to {d2}"
-        return heuristic_repair(source, rules, html)
+        ok, detail = heuristic_repair(source, rules, html)
+        if not ok and shutil.which("claude"):
+            # two-rung ladder: deterministic heuristic first, agent as escalation
+            ok2, d2 = agent_repair(source, sources.load(source), html)
+            if ok2:
+                return ok2, f"{detail} | escalated to {d2}"
+        return ok, detail

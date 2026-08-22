@@ -52,8 +52,9 @@ then flip to the dashboard, then Alerts.
 > and the breakage and the heal are first-class signals. The alert fired the
 > moment the scraper failed.
 
-Switch to Port: catalog → Pipeline Runs, the Incident (approved), the Project
-entity with goals/choices/risks, and the "Approve Repaired Scraper" action.
+Switch to Port: open the **Factory Control Room** page (goals / technical
+choices / risks + live tables), then the Incident (approved), and the
+"Approve Repaired Scraper" action on it.
 
 > And this is the control room. Every run, every incident, who approved what.
 > The approval you saw in the terminal — a human can also do it right here.

@@ -1,4 +1,4 @@
-.PHONY: install lab scrape validate repair mutate restore serve demo status approve port clean
+.PHONY: install lab scrape validate repair mutate restore serve test demo status approve port clean
 
 # venv python, cross-platform (Windows Scripts/ vs POSIX bin/), fallback to PATH
 PY := $(shell test -x .venv/Scripts/python.exe && echo .venv/Scripts/python.exe \
@@ -26,7 +26,10 @@ restore:        ## put the page back to v1
 	$(PY) lab/server.py v1
 
 serve:          ## the app (no --reload: on Windows it orphans a worker that holds the port)
-	$(PY) -m uvicorn app.main:app --port 8000
+	OTEL_SERVICE_NAME=defex-watch-api $(PY) -m uvicorn app.main:app --port 8000
+
+test:           ## fast offline tests: heal, schema tripwire, broken threshold
+	$(PY) -m pytest -q tests/
 
 status:
 	$(PY) -m pipeline.run status

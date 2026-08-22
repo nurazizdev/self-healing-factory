@@ -61,8 +61,8 @@ def report_run(source: str, status: str, rows: int, detail: str = ""):
                            "detail": detail[:250], "at": _now()},
             "relations": {"data_source": source},
         })
-        if status in ("broken", "repaired", "repair_failed"):
-            inc_status = "awaiting_approval" if status == "repaired" else "open"
+        if status in ("broken", "repaired", "repair_failed", "awaiting_approval"):
+            inc_status = "awaiting_approval" if status in ("repaired", "awaiting_approval") else "open"
             upsert("incident", {
                 "identifier": f"inc-{source}",
                 "title": f"{source} scraper incident",
@@ -74,7 +74,7 @@ def report_run(source: str, status: str, rows: int, detail: str = ""):
             r = requests.get(f"{API}/v1/blueprints/incident/entities/inc-{source}",
                              headers={"Authorization": f"Bearer {_tok()}"}, timeout=8)
             if r.status_code == 200 and r.json().get("entity", {}) \
-                    .get("properties", {}).get("status") == "open":
+                    .get("properties", {}).get("status") in ("open", "approved"):
                 upsert("incident", {
                     "identifier": f"inc-{source}",
                     "title": f"{source} scraper incident",

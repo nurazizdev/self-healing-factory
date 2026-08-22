@@ -23,6 +23,17 @@ def main():
     with t.span(t.SPAN_RUN, source=args.source, stage="release"):
         t.event(t.EVENT_APPROVED, source=args.source, by=args.by)
 
+    # if the source is a Bright Data collector, approval must also release the
+    # heal parked in pending_answer on Bright Data's side
+    try:
+        from pipeline import sources, adapters
+        rules = sources.load(args.source)
+        if rules.get("adapter") == "scraper_studio" and rules.get("collector_id"):
+            ok, detail = adapters.get("scraper_studio").approve(rules)
+            print(f"  Bright Data: scraper approve -> {'ok' if ok else detail}")
+    except Exception as e:
+        print(f"  Bright Data approve skipped: {e}", file=sys.stderr)
+
     if port_sync.enabled():
         try:
             now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())

@@ -73,20 +73,21 @@ class UnlockerAdapter(LocalAdapter):
 
 # --------------------------------------------------------- scraper studio ----
 class ScraperStudioAdapter:
-    """Wraps `bdata scraper run <collector_id> <url> --pretty`.
+    """Wraps the Bright Data CLI (`brightdata`, alias `bdata`).
 
     Real CLI, verified commands:
-        npx @brightdata/cli login          (or: npm i -g @brightdata/cli)
-        bdata scraper create <url> "<plain english description>"
-        bdata scraper run <collector_id> <url> --pretty
-        bdata scraper heal <collector_id>
+        npx -y -p @brightdata/cli brightdata login   (or: npm i -g @brightdata/cli)
+        brightdata scraper create <url> "<plain english description>"
+        brightdata scraper run <collector_id> <url>
+        brightdata scraper heal <collector_id> "<what changed>"
+        brightdata scraper approve <collector_id>    (or --reject)
     """
     name = "scraper_studio"
 
-    def _run(self, cmd: str) -> str:
+    def _run(self, cmd: str, timeout: int = 300) -> str:
         argv = shlex.split(cmd)
         argv[0] = shutil.which(argv[0]) or argv[0]  # resolves brightdata.cmd on Windows
-        proc = subprocess.run(argv, capture_output=True, text=True, timeout=300)
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
         if proc.returncode != 0:
             raise ExtractionFailure(
                 f"CLI exited {proc.returncode}\ncmd: {cmd}\nstderr: {proc.stderr[:800]}")
@@ -97,17 +98,12 @@ class ScraperStudioAdapter:
         if not cid:
             raise ExtractionFailure(
                 f"rules/{rules['source']}.json has no collector_id. "
-                f"Run: bdata scraper create {rules['url']} \"<description>\" and paste the id.")
+                f"Run: brightdata scraper create {rules['url']} \"<description>\" and paste the id.")
         cmd = rules["command"].format(collector_id=cid, url=rules["url"])
         raw = self._run(cmd)
-        try:
-            payload = json.loads(raw)
-        except json.JSONDecodeError:
-            # CLI may print status lines before the JSON body; take the last JSON blob
-            start = raw.find("[") if raw.find("[") != -1 else raw.find("{")
-            if start == -1:
-                raise ExtractionFailure(f"no JSON in CLI output:\n{raw[:600]}")
-            payload = json.loads(raw[start:])
+        payload = self._last_json(raw)
+        if payload is None:
+            raise ExtractionFailure(f"no JSON in CLI output:\n{raw[:600]}")
         records = payload if isinstance(payload, list) else payload.get("data", [payload])
         fm = rules.get("field_map", {"name": "name", "price": "price", "stock": "in_stock"})
         out = []
@@ -128,25 +124,57 @@ class ScraperStudioAdapter:
             })
         return out
 
-    def heal(self, rules: dict) -> tuple[bool, str]:
+    @staticmethod
+    def _last_json(raw: str):
+        """CLI prints status lines around the JSON body; parse the LAST valid blob."""
+        starts = [i for i, ch in enumerate(raw) if ch in "[{"]
+        for i in reversed(starts):
+            try:
+                return json.loads(raw[i:])
+            except json.JSONDecodeError:
+                continue
+        return None
+
+    def heal(self, rules: dict, reason: str = "") -> tuple[bool, str]:
         """Trigger Bright Data's own AI self-heal on the collector.
 
-        NOTE (verified in Bright Data's own self-healing demo repo): the heal can
-        land in `pending_answer`, which requires approving the proposed extraction
-        diff. That is not a bug for us. That pending state IS the human approval
-        gate we surface in Port.
+        The CLI requires a prompt describing what changed, and its heal can land
+        in `awaiting_approval` / `pending_answer` — an exit-0 JSON envelope, not
+        an error. That pending state IS the human approval gate we surface in
+        Port; `brightdata scraper approve <cid>` (see approve()) releases it.
         """
         cid = rules.get("collector_id", "").strip()
         if not cid:
             return False, "no collector_id"
+        prompt = (reason or "page structure changed; name/price/stock extraction "
+                            "now fails schema validation - fix the extraction").replace('"', "'")
         try:
-            out = self._run(f"bdata scraper heal {cid}")
-            return True, out[-800:]
+            out = self._run(f'brightdata scraper heal {cid} "{prompt}"', timeout=660)
+        except subprocess.TimeoutExpired:
+            return False, "heal still running on Bright Data's side - check `brightdata scraper approve` later (pending)"
         except ExtractionFailure as e:
             msg = str(e)
-            if "pending" in msg.lower():
+            if "pending" in msg.lower() or "await" in msg.lower():
                 return False, "heal proposed a diff and is awaiting approval (pending_answer)"
             return False, msg
+        env = self._last_json(out)
+        status = (env or {}).get("status", "") if isinstance(env, dict) else ""
+        if status in ("awaiting_approval", "pending_answer"):
+            return False, "heal proposed a diff and is awaiting approval (pending_answer)"
+        if status and status != "done":
+            return False, f"heal ended in state {status}: {out[-400:]}"
+        return True, out[-800:]
+
+    def approve(self, rules: dict) -> tuple[bool, str]:
+        """Accept a heal parked in pending_answer -- the human gate, CLI side."""
+        cid = rules.get("collector_id", "").strip()
+        if not cid:
+            return False, "no collector_id"
+        try:
+            out = self._run(f"brightdata scraper approve {cid}", timeout=120)
+            return True, out[-400:]
+        except Exception as e:
+            return False, str(e)[:400]
 
 
 def get(name: str):

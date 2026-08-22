@@ -85,11 +85,16 @@ def _scrape_inner(args) -> int:
         # a bad repair (agent writes invalid JSON, network dies on re-fetch)
         # must still end in a recorded, contracted state -- never a traceback
         try:
-            ok, detail = repair_mod.attempt(source, rules, html, engine=engine)
+            ok, detail = repair_mod.attempt(source, rules, html, engine=engine, reason=rep.reason())
             if not ok:
+                if "pending" in detail.lower():
+                    # the human gate, not a failure: heal proposed a diff, awaiting approve
+                    store.record_run(source, "awaiting_approval", 0, detail[:300])
+                    print(f"  awaiting human approval: {detail}")
+                    return 3
                 store.record_run(source, "repair_failed", 0, detail[:300])
                 print(f"  repair did not succeed: {detail}", file=sys.stderr)
-                return 2 if "pending" not in detail.lower() else 3
+                return 2
 
             rows, html = fetch(source)
             good, rep = validate(source, rows)
@@ -108,6 +113,16 @@ def _scrape_inner(args) -> int:
         print("  data quarantined pending human approval: run `make approve`, then re-run scrape\n")
         return 3  # frozen contract: repaired but awaiting approval. No ingest before a human decides.
 
+    # enforce the gate ACROSS processes: a heal that was never released stays
+    # quarantined no matter how many times scrape is re-run without approval
+    latest = next((r for r in store.recent_runs(50)
+                   if r["source"] == source
+                   and r["status"] in ("ok", "repaired", "released", "awaiting_approval")), None)
+    if latest and latest["status"] in ("repaired", "awaiting_approval"):
+        store.record_run(source, "repaired", len(good), "still quarantined - awaiting approval")
+        print(f"  {source}: repair not yet approved - data stays quarantined. Run `make approve`.")
+        return 3
+
     n = store.upsert(good)
     t.incr(t.M_ROWS, n, source=source)
     store.record_run(source, "ok", n, "")
@@ -125,15 +140,16 @@ def cmd_validate(args) -> int:
 def cmd_repair(args) -> int:
     rules = sources.load(args.source)
     ad = adapters.get(rules.get("adapter", "local"))
+    engine = args.engine if args.engine != "heuristic" else rules.get("engine", "heuristic")
     with t.span(t.SPAN_RUN, source=args.source, stage="manual-repair"):
         html = ad.fetch_html(rules) if hasattr(ad, "fetch_html") else None
-        ok, detail = repair_mod.attempt(args.source, rules, html, engine=args.engine)
+        ok, detail = repair_mod.attempt(args.source, rules, html, engine=engine)
         if ok:
             t.event(t.EVENT_REPAIRED, source=args.source, detail=detail[:200])
             t.incr(t.M_REPAIRS, source=args.source)
             store.record_run(args.source, "repaired", 0, detail[:300])
     print(detail)
-    return 0 if ok else 2
+    return 0 if ok else (3 if "pending" in detail.lower() else 2)
 
 
 def cmd_status(args) -> int:

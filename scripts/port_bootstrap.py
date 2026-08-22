@@ -1,9 +1,9 @@
 """One-shot, idempotent Port workspace bootstrap. The control room as code.
 
-Creates the five blueprints from INTERFACE.md (data_source, scraper, run,
+Creates the seven blueprints (project, service, data_source, scraper, run,
 incident, release), the `Approve Repaired Scraper` self-service action (zero
-backend: it flips the incident entity via UPSERT_ENTITY), and registers every
-rules/*.json as a data_source entity.
+backend: it flips the incident entity via UPSERT_ENTITY), registers every
+rules/*.json as a data_source entity, and catalogs the system's services.
 
     python scripts/port_bootstrap.py
 """
@@ -24,23 +24,31 @@ BLUEPRINTS = [
          "risk_factors": {"type": "string", "format": "markdown", "title": "Risk factors"}},
          "required": []},
      "relations": {}},
+    {"identifier": "service", "title": "Service", "icon": "Microservice",
+     "schema": {"properties": {
+         "url": {"type": "string", "title": "URL / health endpoint"},
+         "kind": {"type": "string", "title": "Kind", "enum": ["api", "worker", "external"]},
+         "notes": {"type": "string", "title": "Notes"}},
+         "required": []},
+     "relations": {"project": {"target": "project", "many": False, "required": False}}},
     {"identifier": "data_source", "title": "Data Source", "icon": "Link",
      "schema": {"properties": {
          "url": {"type": "string", "title": "URL"},
          "adapter": {"type": "string", "title": "Adapter"},
          "version": {"type": "number", "title": "Rules version"}},
          "required": []},
-     "relations": {}},
+     "relations": {"project": {"target": "project", "many": False, "required": False}}},
     {"identifier": "scraper", "title": "Scraper", "icon": "Terminal",
      "schema": {"properties": {
          "collector_id": {"type": "string", "title": "Bright Data collector"},
          "engine": {"type": "string", "title": "Repair engine"}},
          "required": []},
-     "relations": {"data_source": {"target": "data_source", "many": False, "required": False}}},
+     "relations": {"data_source": {"target": "data_source", "many": False, "required": False},
+                   "project": {"target": "project", "many": False, "required": False}}},
     {"identifier": "run", "title": "Pipeline Run", "icon": "Deployment",
      "schema": {"properties": {
          "status": {"type": "string", "title": "Status",
-                    "enum": ["ok", "broken", "repaired", "repair_failed", "released"]},
+                    "enum": ["ok", "broken", "repaired", "repair_failed", "awaiting_approval", "released"]},
          "rows": {"type": "number", "title": "Rows"},
          "detail": {"type": "string", "title": "Detail"},
          "at": {"type": "string", "format": "date-time", "title": "At"}},
@@ -78,10 +86,19 @@ APPROVE_ACTION = {
         "blueprintIdentifier": "incident",
         "mapping": {
             "identifier": "{{ .entity.identifier }}",
-            "properties": {"status": "approved"},
+            "properties": {"status": "approved",
+                           "last_detail": "approved via Port by {{ .trigger.by.user.email }}"},
         },
     },
 }
+
+SERVICES = [
+    ("defex-watch-api", "http://localhost:8000/health", "api", "FastAPI app serving the scraped data"),
+    ("factory-pipeline", "python -m pipeline.run", "worker", "scrape -> validate -> heal -> store CLI"),
+    ("lab-target", "http://127.0.0.1:8099/lab", "api", "controlled break/heal target for demos"),
+    ("signoz", "https://cuddly-kite.us2.signoz.cloud", "external", "traces, metrics, logs, dashboard + alert"),
+    ("brightdata", "zone web_unlocker1 + collector <collector_id>", "external", "Web Unlocker + Scraper Studio"),
+]
 
 
 def hdr():
@@ -158,18 +175,26 @@ def main():
                 "recording locally (SQLite audit trail)"),
         }})
     print("  project defex-watch: goals/choices/risks registered")
+    for name, url, kind, notes in SERVICES:
+        port_sync.upsert("service", {
+            "identifier": name, "title": name,
+            "properties": {"url": url, "kind": kind, "notes": notes},
+            "relations": {"project": "defex-watch"}})
+        print(f"  service {name}: cataloged")
     for s in sources.list_sources():
         rules = sources.load(s)
         port_sync.upsert("data_source", {
             "identifier": s, "title": s,
             "properties": {"url": rules.get("url", ""),
                            "adapter": rules.get("adapter", "local"),
-                           "version": rules.get("version", 1)}})
+                           "version": rules.get("version", 1)},
+            "relations": {"project": "defex-watch"}})
         cid = rules.get("collector_id", "")
         port_sync.upsert("scraper", {
             "identifier": f"scraper-{s}", "title": f"{s} scraper",
-            "properties": {"collector_id": cid, "engine": "heuristic"},
-            "relations": {"data_source": s}})
+            "properties": {"collector_id": cid,
+                           "engine": rules.get("engine", "heuristic")},
+            "relations": {"data_source": s, "project": "defex-watch"}})
         print(f"  data_source {s}: registered")
     print("done. catalog is live.")
 

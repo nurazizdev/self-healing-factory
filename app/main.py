@@ -11,8 +11,16 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from pipeline import store
+from pipeline import telemetry as t  # importing bootstraps OTel + loads .env
 
 app = FastAPI(title="Defex Watch", version="0.1.0")
+
+if t.enabled():
+    try:
+        from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
+        FastAPIInstrumentor.instrument_app(app)
+    except Exception as e:  # instrumentation must never take the app down
+        print(f"[telemetry] fastapi instrumentation unavailable ({e})")
 
 
 @app.get("/health")

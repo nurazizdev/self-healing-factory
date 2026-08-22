@@ -1,0 +1,105 @@
+{
+  "identifier": "factory_control_room",
+  "title": "Factory Control Room",
+  "icon": "Rocket",
+  "type": "dashboard",
+  "widgets": [
+    {
+      "id": "dashboardWidget",
+      "type": "dashboard-widget",
+      "layout": [
+        {
+          "height": 460,
+          "columns": [
+            {
+              "id": "mdw",
+              "size": 12
+            }
+          ]
+        },
+        {
+          "height": 400,
+          "columns": [
+            {
+              "id": "tbl1",
+              "size": 6
+            },
+            {
+              "id": "tbl2",
+              "size": 6
+            }
+          ]
+        },
+        {
+          "height": 400,
+          "columns": [
+            {
+              "id": "tbl3",
+              "size": 12
+            }
+          ]
+        }
+      ],
+      "widgets": [
+        {
+          "id": "mdw",
+          "type": "markdown",
+          "title": "Defex Watch",
+          "icon": "Book",
+          "markdown": "# Defex Watch \u2014 Factory Control Room\n\n**Goal:** a self-healing web data pipeline. When a source site changes its HTML, the factory detects it (`scraper.broken`), repairs its own extraction rules, quarantines the data, and waits for a human to approve the release. Everything is observable in SigNoz and audited here.\n\n**Technical choices:** rules as git artifacts (every heal is a reviewable diff) \u00b7 heuristic-first repair with Claude Code agent + Bright Data heal as escalation \u00b7 exit codes as the API (0 released / 2 broken / 3 awaiting approval) \u00b7 telemetry and governance degrade gracefully, never kill a run.\n\n**Risk factors:** target sites change without notice (mitigated: self-heal loop + lab target) \u00b7 AI repair could be wrong (mitigated: quarantine + Approve Repaired Scraper gate) \u00b7 Bright Data heal `pending_answer` states are surfaced here as approvals, not hidden.\n\n**Run it:** `make demo` \u2014 break, detect, heal, approve, release, twice in a row.\n"
+        },
+        {
+          "id": "tbl1",
+          "type": "table-entities-explorer",
+          "title": "Pipeline Runs",
+          "dataset": {
+            "combinator": "and",
+            "rules": [
+              {
+                "operator": "=",
+                "property": "$blueprint",
+                "value": "run"
+              }
+            ]
+          },
+          "excludedFields": [
+            "properties.$identifier"
+          ]
+        },
+        {
+          "id": "tbl2",
+          "type": "table-entities-explorer",
+          "title": "Incidents & Approvals",
+          "dataset": {
+            "combinator": "and",
+            "rules": [
+              {
+                "operator": "=",
+                "property": "$blueprint",
+                "value": "incident"
+              }
+            ]
+          },
+          "excludedFields": [
+            "properties.$identifier"
+          ]
+        },
+        {
+          "id": "tbl3",
+          "type": "table-entities-explorer",
+          "title": "Services",
+          "dataset": {
+            "combinator": "and",
+            "rules": [
+              {
+                "operator": "=",
+                "property": "$blueprint",
+                "value": "service"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
