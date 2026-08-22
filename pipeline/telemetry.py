@@ -53,6 +53,9 @@ try:
 
         # keep a dead endpoint from stalling every CLI exit on flush retries
         os.environ.setdefault("OTEL_EXPORTER_OTLP_TIMEOUT", "5")
+        # short-lived CLI runs emit one cumulative point per process, which
+        # rate/increase can't chart; delta temporality makes each point count
+        os.environ.setdefault("OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE", "DELTA")
         proto = os.getenv("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc").lower()
         if proto.startswith("http"):
             from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter

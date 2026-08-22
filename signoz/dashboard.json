@@ -1,0 +1,527 @@
+{
+  "display": {
+    "name": "Defex Watch Factory",
+    "description": "Self-healing scraper pipeline: rows, latency, breakages, self-heals. Keyed to the FROZEN NAMES in pipeline/telemetry.py"
+  },
+  "variables": [],
+  "panels": {
+    "51b3e2b1-6792-4f88-a864-497d3140d8a4": {
+      "kind": "Panel",
+      "spec": {
+        "display": {
+          "name": "Rows ingested (per source)",
+          "description": ""
+        },
+        "plugin": {
+          "kind": "signoz/TimeSeriesPanel",
+          "spec": {
+            "visualization": {
+              "timePreference": "global_time",
+              "fillSpans": false
+            },
+            "formatting": {
+              "unit": "",
+              "decimalPrecision": "2"
+            },
+            "chartAppearance": {
+              "lineInterpolation": "spline",
+              "showPoints": false,
+              "lineStyle": "solid",
+              "fillMode": "none",
+              "spanGaps": {
+                "fillOnlyBelow": false,
+                "fillLessThan": ""
+              }
+            },
+            "axes": {
+              "softMin": null,
+              "softMax": null,
+              "isLogScale": false
+            },
+            "legend": {
+              "position": "bottom",
+              "mode": "list",
+              "customColors": null
+            },
+            "thresholds": null
+          }
+        },
+        "queries": [
+          {
+            "kind": "time_series",
+            "spec": {
+              "plugin": {
+                "kind": "signoz/CompositeQuery",
+                "spec": {
+                  "queries": [
+                    {
+                      "type": "builder_query",
+                      "spec": {
+                        "name": "A",
+                        "stepInterval": 0,
+                        "signal": "metrics",
+                        "source": "",
+                        "aggregations": [
+                          {
+                            "metricName": "scraper_rows_ingested",
+                            "temporality": "",
+                            "timeAggregation": "increase",
+                            "spaceAggregation": "sum",
+                            "reduceTo": ""
+                          }
+                        ],
+                        "disabled": false,
+                        "filter": {
+                          "expression": ""
+                        },
+                        "groupBy": [
+                          {
+                            "name": "source",
+                            "signal": "",
+                            "fieldContext": "",
+                            "fieldDataType": ""
+                          }
+                        ],
+                        "order": null,
+                        "selectFields": null,
+                        "secondaryAggregations": null,
+                        "functions": null,
+                        "legend": ""
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "links": null
+      }
+    },
+    "a1b2c3d4-2222-4abc-9def-000000000002": {
+      "kind": "Panel",
+      "spec": {
+        "display": {
+          "name": "Scrape latency p90 (ms, per stage)",
+          "description": ""
+        },
+        "plugin": {
+          "kind": "signoz/TimeSeriesPanel",
+          "spec": {
+            "visualization": {
+              "timePreference": "global_time",
+              "fillSpans": false
+            },
+            "formatting": {
+              "unit": "",
+              "decimalPrecision": "2"
+            },
+            "chartAppearance": {
+              "lineInterpolation": "spline",
+              "showPoints": false,
+              "lineStyle": "solid",
+              "fillMode": "none",
+              "spanGaps": {
+                "fillOnlyBelow": false,
+                "fillLessThan": ""
+              }
+            },
+            "axes": {
+              "softMin": null,
+              "softMax": null,
+              "isLogScale": false
+            },
+            "legend": {
+              "position": "bottom",
+              "mode": "list",
+              "customColors": null
+            },
+            "thresholds": null
+          }
+        },
+        "queries": [
+          {
+            "kind": "time_series",
+            "spec": {
+              "plugin": {
+                "kind": "signoz/CompositeQuery",
+                "spec": {
+                  "queries": [
+                    {
+                      "type": "builder_query",
+                      "spec": {
+                        "name": "A",
+                        "stepInterval": 0,
+                        "signal": "metrics",
+                        "source": "",
+                        "aggregations": [
+                          {
+                            "metricName": "scrape_latency_ms.bucket",
+                            "temporality": "",
+                            "timeAggregation": "rate",
+                            "spaceAggregation": "p90",
+                            "reduceTo": ""
+                          }
+                        ],
+                        "disabled": false,
+                        "filter": {
+                          "expression": ""
+                        },
+                        "groupBy": [
+                          {
+                            "name": "stage",
+                            "signal": "",
+                            "fieldContext": "",
+                            "fieldDataType": ""
+                          }
+                        ],
+                        "order": null,
+                        "selectFields": null,
+                        "secondaryAggregations": null,
+                        "functions": null,
+                        "legend": ""
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "links": null
+      }
+    },
+    "a1b2c3d4-3333-4abc-9def-000000000003": {
+      "kind": "Panel",
+      "spec": {
+        "display": {
+          "name": "Breakages (scraper.broken)",
+          "description": ""
+        },
+        "plugin": {
+          "kind": "signoz/TimeSeriesPanel",
+          "spec": {
+            "visualization": {
+              "timePreference": "global_time",
+              "fillSpans": false
+            },
+            "formatting": {
+              "unit": "",
+              "decimalPrecision": "2"
+            },
+            "chartAppearance": {
+              "lineInterpolation": "spline",
+              "showPoints": false,
+              "lineStyle": "solid",
+              "fillMode": "none",
+              "spanGaps": {
+                "fillOnlyBelow": false,
+                "fillLessThan": ""
+              }
+            },
+            "axes": {
+              "softMin": null,
+              "softMax": null,
+              "isLogScale": false
+            },
+            "legend": {
+              "position": "bottom",
+              "mode": "list",
+              "customColors": null
+            },
+            "thresholds": null
+          }
+        },
+        "queries": [
+          {
+            "kind": "time_series",
+            "spec": {
+              "plugin": {
+                "kind": "signoz/CompositeQuery",
+                "spec": {
+                  "queries": [
+                    {
+                      "type": "builder_query",
+                      "spec": {
+                        "name": "A",
+                        "stepInterval": 0,
+                        "signal": "metrics",
+                        "source": "",
+                        "aggregations": [
+                          {
+                            "metricName": "scraper_failures_total",
+                            "temporality": "",
+                            "timeAggregation": "increase",
+                            "spaceAggregation": "sum",
+                            "reduceTo": ""
+                          }
+                        ],
+                        "disabled": false,
+                        "filter": {
+                          "expression": ""
+                        },
+                        "groupBy": [
+                          {
+                            "name": "source",
+                            "signal": "",
+                            "fieldContext": "",
+                            "fieldDataType": ""
+                          }
+                        ],
+                        "order": null,
+                        "selectFields": null,
+                        "secondaryAggregations": null,
+                        "functions": null,
+                        "legend": ""
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "links": null
+      }
+    },
+    "a1b2c3d4-4444-4abc-9def-000000000004": {
+      "kind": "Panel",
+      "spec": {
+        "display": {
+          "name": "Self-heals (scraper.repaired)",
+          "description": ""
+        },
+        "plugin": {
+          "kind": "signoz/TimeSeriesPanel",
+          "spec": {
+            "visualization": {
+              "timePreference": "global_time",
+              "fillSpans": false
+            },
+            "formatting": {
+              "unit": "",
+              "decimalPrecision": "2"
+            },
+            "chartAppearance": {
+              "lineInterpolation": "spline",
+              "showPoints": false,
+              "lineStyle": "solid",
+              "fillMode": "none",
+              "spanGaps": {
+                "fillOnlyBelow": false,
+                "fillLessThan": ""
+              }
+            },
+            "axes": {
+              "softMin": null,
+              "softMax": null,
+              "isLogScale": false
+            },
+            "legend": {
+              "position": "bottom",
+              "mode": "list",
+              "customColors": null
+            },
+            "thresholds": null
+          }
+        },
+        "queries": [
+          {
+            "kind": "time_series",
+            "spec": {
+              "plugin": {
+                "kind": "signoz/CompositeQuery",
+                "spec": {
+                  "queries": [
+                    {
+                      "type": "builder_query",
+                      "spec": {
+                        "name": "A",
+                        "stepInterval": 0,
+                        "signal": "metrics",
+                        "source": "",
+                        "aggregations": [
+                          {
+                            "metricName": "scraper_repairs_total",
+                            "temporality": "",
+                            "timeAggregation": "increase",
+                            "spaceAggregation": "sum",
+                            "reduceTo": ""
+                          }
+                        ],
+                        "disabled": false,
+                        "filter": {
+                          "expression": ""
+                        },
+                        "groupBy": [
+                          {
+                            "name": "source",
+                            "signal": "",
+                            "fieldContext": "",
+                            "fieldDataType": ""
+                          }
+                        ],
+                        "order": null,
+                        "selectFields": null,
+                        "secondaryAggregations": null,
+                        "functions": null,
+                        "legend": ""
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "links": null
+      }
+    },
+    "a1b2c3d4-5555-4abc-9def-000000000005": {
+      "kind": "Panel",
+      "spec": {
+        "display": {
+          "name": "Failure count",
+          "description": ""
+        },
+        "plugin": {
+          "kind": "signoz/TimeSeriesPanel",
+          "spec": {
+            "visualization": {
+              "timePreference": "global_time",
+              "fillSpans": false
+            },
+            "formatting": {
+              "unit": "",
+              "decimalPrecision": "2"
+            },
+            "chartAppearance": {
+              "lineInterpolation": "spline",
+              "showPoints": false,
+              "lineStyle": "solid",
+              "fillMode": "none",
+              "spanGaps": {
+                "fillOnlyBelow": false,
+                "fillLessThan": ""
+              }
+            },
+            "axes": {
+              "softMin": null,
+              "softMax": null,
+              "isLogScale": false
+            },
+            "legend": {
+              "position": "bottom",
+              "mode": "list",
+              "customColors": null
+            },
+            "thresholds": null
+          }
+        },
+        "queries": [
+          {
+            "kind": "time_series",
+            "spec": {
+              "plugin": {
+                "kind": "signoz/CompositeQuery",
+                "spec": {
+                  "queries": [
+                    {
+                      "type": "builder_query",
+                      "spec": {
+                        "name": "A",
+                        "stepInterval": 0,
+                        "signal": "metrics",
+                        "source": "",
+                        "aggregations": [
+                          {
+                            "metricName": "scraper_failures_total",
+                            "temporality": "",
+                            "timeAggregation": "increase",
+                            "spaceAggregation": "sum",
+                            "reduceTo": ""
+                          }
+                        ],
+                        "disabled": false,
+                        "filter": {
+                          "expression": ""
+                        },
+                        "groupBy": [],
+                        "order": null,
+                        "selectFields": null,
+                        "secondaryAggregations": null,
+                        "functions": null,
+                        "legend": ""
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "links": null
+      }
+    }
+  },
+  "layouts": [
+    {
+      "kind": "Grid",
+      "spec": {
+        "display": {
+          "title": ""
+        },
+        "items": [
+          {
+            "x": 0,
+            "y": 0,
+            "width": 6,
+            "height": 6,
+            "content": {
+              "$ref": "#/spec/panels/51b3e2b1-6792-4f88-a864-497d3140d8a4"
+            }
+          },
+          {
+            "x": 6,
+            "y": 0,
+            "width": 6,
+            "height": 6,
+            "content": {
+              "$ref": "#/spec/panels/a1b2c3d4-2222-4abc-9def-000000000002"
+            }
+          },
+          {
+            "x": 0,
+            "y": 6,
+            "width": 4,
+            "height": 6,
+            "content": {
+              "$ref": "#/spec/panels/a1b2c3d4-3333-4abc-9def-000000000003"
+            }
+          },
+          {
+            "x": 4,
+            "y": 6,
+            "width": 4,
+            "height": 6,
+            "content": {
+              "$ref": "#/spec/panels/a1b2c3d4-4444-4abc-9def-000000000004"
+            }
+          },
+          {
+            "x": 8,
+            "y": 6,
+            "width": 4,
+            "height": 6,
+            "content": {
+              "$ref": "#/spec/panels/a1b2c3d4-5555-4abc-9def-000000000005"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "duration": "",
+  "refreshInterval": "",
+  "links": null
+}

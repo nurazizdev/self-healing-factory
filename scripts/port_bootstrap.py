@@ -17,6 +17,13 @@ API = port_sync.API
 import requests
 
 BLUEPRINTS = [
+    {"identifier": "project", "title": "Project", "icon": "Book",
+     "schema": {"properties": {
+         "goals": {"type": "string", "format": "markdown", "title": "Goals"},
+         "technical_choices": {"type": "string", "format": "markdown", "title": "Technical choices"},
+         "risk_factors": {"type": "string", "format": "markdown", "title": "Risk factors"}},
+         "required": []},
+     "relations": {}},
     {"identifier": "data_source", "title": "Data Source", "icon": "Link",
      "schema": {"properties": {
          "url": {"type": "string", "title": "URL"},
@@ -118,6 +125,39 @@ def main():
     for bp in BLUEPRINTS:
         ensure_blueprint(bp)
     ensure_action()
+    port_sync.upsert("project", {
+        "identifier": "defex-watch", "title": "Defex Watch",
+        "properties": {
+            "goals": (
+                "- Ship a **self-healing web data pipeline**: when a source site changes its "
+                "HTML, the factory notices, repairs its own extraction rules, and keeps the data flowing\n"
+                "- Keep **humans in control where it matters**: an AI-proposed repair is quarantined "
+                "until a person approves the release\n"
+                "- Make every run **fully observable**: a judge or operator can reconstruct what "
+                "ran, how fast, and what broke from SigNoz + this catalog alone\n"
+                "- Be **repeatable, not rehearsed**: `make demo` runs the whole story unattended, twice in a row"),
+            "technical_choices": (
+                "- **Rules as git artifacts**: extraction selectors live in `rules/*.json`; every "
+                "self-heal is a reviewable `git diff`, never a runtime patch\n"
+                "- **Heuristic-first repair** (deterministic, offline) with Claude Code agent repair "
+                "and Bright Data `scraper heal` as escalation paths\n"
+                "- **Exit codes as the API**: 0 released, 2 broken, 3 repaired-awaiting-approval — "
+                "Port actions read the process, not logs\n"
+                "- **Degradation-first**: no OTel endpoint -> console fallback; no Port creds -> "
+                "sync skips. Observability and governance can never kill a run\n"
+                "- **Schema as tripwire**: every row validates against a pydantic contract; "
+                "validation failure is what makes breakage detectable"),
+            "risk_factors": (
+                "- **Target sites change without notice** -> mitigated by the self-heal loop and "
+                "the controlled lab target for reproducible break/heal demos\n"
+                "- **AI repair could be wrong** -> mitigated by quarantine + the human "
+                "`Approve Repaired Scraper` gate before any release\n"
+                "- **Bright Data heal can land in `pending_answer`** -> surfaced as the approval "
+                "step in this catalog rather than hidden\n"
+                "- **Telemetry/control-plane outage** -> pipeline degrades gracefully and keeps "
+                "recording locally (SQLite audit trail)"),
+        }})
+    print("  project defex-watch: goals/choices/risks registered")
     for s in sources.list_sources():
         rules = sources.load(s)
         port_sync.upsert("data_source", {

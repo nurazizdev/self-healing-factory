@@ -1,43 +1,41 @@
-# SigNoz setup — 10 minutes, keyed to the FROZEN NAMES in pipeline/telemetry.py
+# SigNoz setup — ALREADY LIVE for this workspace
 
-## 1. Wire the exporter (2 min)
+Workspace: `cuddly-kite.us2.signoz.cloud`. Everything below exists and is
+running; this doc is the record of it (and how to rebuild it elsewhere).
 
-From the SigNoz Cloud onboarding screen (or Settings → Ingestion Settings),
-paste into `.env`:
+## What's live
 
-```
-OTEL_EXPORTER_OTLP_ENDPOINT=https://ingest.<region>.signoz.cloud:443
-OTEL_EXPORTER_OTLP_HEADERS=signoz-ingestion-key=<YOUR_KEY>
-```
+- **Exporter**: `.env` carries the us2 OTLP endpoint + ingestion key; traces,
+  metrics, AND logs ship (grpc, 5s timeout, delta temporality — see note below).
+- **Dashboard "Defex Watch Factory"** — 5 panels, all keyed to the FROZEN
+  NAMES in `pipeline/telemetry.py`:
+  | panel | query |
+  |---|---|
+  | Rows ingested (per source) | `scraper_rows_ingested`, increase, sum by `source` |
+  | Scrape latency p90 (per stage) | `scrape_latency_ms.bucket`, rate, p90 by `stage` |
+  | Breakages | `scraper_failures_total`, increase, sum by `source` |
+  | Self-heals | `scraper_repairs_total`, increase, sum by `source` |
+  | Failure count | `scraper_failures_total`, increase, sum |
+  The live spec is exported to [dashboard.json](dashboard.json) (schemaVersion
+  v6 — recreate via `POST /api/v2/dashboards` with `{"spec": <file>}`-shaped
+  create, or rebuild panels per the table).
+- **Alert "Scraper broken — repair loop engaged"**: `scraper_failures_total`
+  (increase, sum) ABOVE 0, at least once in the last 5 minutes, severity
+  critical, notifying channel `email-team`. This is the alert that fires on
+  camera when `make demo` mutates the page.
 
-Run `make scrape` — `make status` should now say `otel: LIVE -> SigNoz`.
-Traces land under service **defex-watch**.
+## Why delta temporality (the gotcha worth telling judges about)
 
-## 2. Dashboard "Defex Watch Factory" (5 min)
+Each pipeline run is a short-lived CLI process, so with default cumulative
+temporality every run emits ONE point on a brand-new series — rate/increase
+need two points and chart nothing. `pipeline/telemetry.py` therefore sets
+`OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE=DELTA`, making every
+counter point a self-contained delta that charts immediately.
 
-New Dashboard → add these panels (all metrics exist once one demo has run):
-
-| panel | type | query |
-|---|---|---|
-| Rows ingested | Time series | `scraper_rows_ingested` (Sum), group by `source` |
-| Scrape latency | Time series | `scrape_latency_ms` (p90), group by `stage` |
-| Breakages | Time series (bar) | `scraper_failures_total` (Sum) |
-| Self-heals | Time series (bar) | `scraper_repairs_total` (Sum) |
-| Run health | Value | `scraper_failures_total` (Sum, last 30m) |
-
-## 3. Alert: "Scraper broken" (3 min)
-
-Alerts → New Alert → Metrics-based:
-- query: `scraper_failures_total`, Sum, evaluated every 1 min
-- condition: **above 0** in the last 5 min
-- name it `Scraper broken — repair loop engaged`
-
-This is the alert that fires on camera in the demo when the page mutates.
-
-## 4. Where the story lives in traces
+## Where the story lives in traces
 
 Traces → service `defex-watch` → span `scrape.run`. A broken-then-healed run
-shows child spans `scrape.fetch` → `scrape.validate` → `scrape.repair` →
-`scrape.fetch` → `scrape.validate`, with span events `scraper.broken` and
-`scraper.repaired` (attributes carry the reason and rows recovered).
-`release.approved` appears on the approval run from `make approve` / demo step 4.
+shows `scrape.fetch` → `scrape.validate` → `scrape.repair` → `scrape.fetch` →
+`scrape.validate`, with span events `scraper.broken` and `scraper.repaired`
+(reason + rows recovered in attributes). `release.approved` appears on the
+approval run from `make approve` / demo step 4.
