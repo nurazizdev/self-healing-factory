@@ -37,8 +37,7 @@ unprompted. That is a named judging bullet.
 
 ## The video
 
-See [VIDEO.md](VIDEO.md) — it is the current script. A generated draft video
-already exists; re-record any shot you want with a human face.
+Script and shot list: [VIDEO.md](VIDEO.md).
 
 ## If something breaks
 

@@ -1,99 +1,73 @@
-# The demo video — natural script, 4 minutes
+# Demo video — recording guide
 
-Don't memorize lines. Each shot has the idea to say in your own words; the exact
-commands are what matters. Record the terminal full-screen, browser tabs ready:
-SigNoz (dashboard + alerts), Port (catalog), and the app at localhost:8000.
+Two ways to make the final video. Either works for submission.
 
-Before recording: open a terminal in the repo, run `make lab` in a second
-terminal and leave it. Do ONE rehearsal of `make demo`, then record.
+**Option A (fastest): voice-over the ready-made visuals.**
+There's a silent video track (`defex-watch-visuals.mp4`, ~3:33) built from the
+real demo run, the real rules diff, real run data and the live Port catalog.
+Open it in Clipchamp (built into Windows 11) or CapCut, hit record on the
+voiceover tool, and talk over it using the lines below. Each scene is also
+provided as a separate clip so you can stretch or trim scenes to match your
+pace.
 
----
+**Option B: screen-record it live.** Record your own terminal + browser
+following the same beats. More authentic, takes ~30 min with one rehearsal.
+Have three tabs ready: SigNoz (dashboard + trace), Port (Factory Control
+Room), and localhost:8000. Run `make lab` in a spare terminal first.
 
-**Shot 1 — the hook (0:00, camera or voiceover, ~20s)**
-
-> Everyone can build an app that scrapes the web. The problem is the web
-> changes, and scrapers die quietly. So we built the factory around the app:
-> a pipeline that notices when a site changes, repairs itself, asks a human
-> for permission, and shows you everything it did. Let me just run it.
-
-**Shot 2 — the whole story in one command (0:20, terminal, ~80s)**
-
-```bash
-make demo
-```
-
-Talk over it as the steps scroll — point at the screen as things happen:
-
-> Healthy run first — five rows, schema clean.
-> Now the site redesigns its page. Same data, completely different HTML.
-> Every selector is wrong... there it is: `scraper.broken` — that's an
-> OpenTelemetry event, not a log line.
-> And now it heals itself — it re-derived the selectors from the new page,
-> recovered all five rows. But look: exit code 3. The data is quarantined.
-> The machine proposed a fix, a human has to accept it. That's the approval,
-> and after that — release run, green, on the healed selectors.
-
-**Shot 3 — the repair is a diff, not magic (1:40, terminal, ~15s)**
-
-```bash
-git diff rules/
-```
-
-> The repair isn't a runtime hack, it's a file change. Every heal is a diff
-> you can review, revert, or ship.
-
-**Shot 4 — the operator's view (1:55, browser, ~40s)**
-
-Switch to SigNoz: open the trace of the broken run (Traces → defex-watch →
-`scrape.run`), point at the `scraper.broken` event and the `repair` span,
-then flip to the dashboard, then Alerts.
-
-> This is the same run from the operator's chair. Fetch, validate, repair —
-> and the breakage and the heal are first-class signals. The alert fired the
-> moment the scraper failed.
-
-Switch to Port: open the **Factory Control Room** page (goals / technical
-choices / risks + live tables), then the Incident (approved), and the
-"Approve Repaired Scraper" action on it.
-
-> And this is the control room. Every run, every incident, who approved what.
-> The approval you saw in the terminal — a human can also do it right here.
-
-**Shot 5 — real web data through Bright Data (2:35, terminal, ~30s)**
-
-```bash
-make scrape SOURCE=competitor_a
-```
-
-> The lab page is for breaking things on camera. Real sources go through
-> Bright Data — this collector was built by Scraper Studio's AI from a plain
-> English sentence, it's pinned in our repo rules, and it runs from the
-> terminal only. Never opened the dashboard.
-
-**Shot 6 — the assistant picks up the rules (3:05, fresh terminal, ~25s)**
-
-Open a NEW Claude Code session in the repo and type exactly:
-
-```
-refresh the competitor data
-```
-
-> Fresh session, zero context. It reads the project rules file and runs the
-> right Bright Data command on its own. The scraper config isn't in my head —
-> it's version-controlled, and any agent that walks in picks it up.
-
-**Shot 7 — not rehearsed (3:30, terminal, uncut, ~30s)**
-
-```bash
-make demo
-```
-
-> One more time, end to end, uncut. Break, detect, heal, approve, release.
-> It's not a rehearsed take — it's just what the factory does.
-
-Hold on the final green line for two seconds. Done.
+Don't read the lines word for word — say it how you'd explain it to a friend.
+If you stumble, keep going; nobody cuts a hackathon video for one stumble.
 
 ---
 
-Tips: audio matters more than editing — use the good mic. If something breaks
-mid-take, don't cut: the factory recording a failure IS the product. Narrate it.
+## Scene guide (timestamps match the silent track)
+
+**0:00–0:22 · Title card**
+> Everyone can build a scraper. The problem is the web changes, and scrapers
+> die quietly. So we built one that notices, fixes itself, and asks a human
+> before shipping the fix. This is Defex Watch.
+
+**0:22–0:49 · Architecture diagram**
+> Three layers. Bright Data feeds it live web data, from the terminal only.
+> The pipeline validates every row against a schema and heals itself when a
+> site changes. SigNoz sees every trace and metric, and Port is the control
+> room where a human approves every repair.
+
+**0:49–2:01 · Terminal: `make demo` (the core — narrate along with the steps)**
+> One command, the whole story. Healthy run first — five rows, schema clean.
+> Now the site redesigns its page. Same data, completely different HTML,
+> every selector is wrong. And there it is — scraper broken, that's a real
+> telemetry event, not a log line. Now watch it heal: it re-derives the
+> selectors from the new page and recovers all five rows. But check the exit
+> code — three. The data is quarantined. The machine proposed a fix, it does
+> NOT get to ship it. A human approves... and the release run goes green on
+> the healed selectors.
+
+**2:01–2:14 · The git diff**
+> The repair isn't a runtime hack, it's a file change. Every heal is a git
+> diff you can review, revert, or ship.
+
+**2:14–2:37 · Bright Data**
+> Real sources go through Bright Data. This collector was built by Scraper
+> Studio's AI from one English sentence, it returns clean JSON, and it's
+> pinned in our project rules file — so any coding assistant picks it up
+> automatically. Heal and approve are part of the same loop.
+
+**2:37–2:58 · SigNoz (charts)**
+> Every run streams to SigNoz. The dashboard tracks rows, latency, breakages
+> and self-heals — and the moment a scraper fails, an alert fires.
+
+**2:58–3:18 · Port (catalog table)**
+> In Port, every run and incident is an entity. A repair waits as a pending
+> approval. The machine proposes, a person decides, Port records who decided.
+
+**3:18–3:33 · Close**
+> Exit code zero, twice in a row, unrehearsed. That's the factory. Everything
+> is on GitHub — nurazizdev, self-healing-factory.
+
+---
+
+Extra shot worth adding if you record live (judges love it): open a brand-new
+Claude Code session in the repo and type only `refresh the competitor data` —
+it reads CLAUDE.md and runs the pinned Bright Data collector with no other
+instructions. That's a named judging bullet for the Bright Data track.

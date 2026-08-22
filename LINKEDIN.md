@@ -1,42 +1,39 @@
-# LinkedIn post draft (for the best-post prize — tag WeMakeDevs + sponsors)
+# LinkedIn post draft (tag WeMakeDevs + sponsors — there's a prize for best post)
 
 ---
 
 Scrapers die quietly. We built one that doesn't. 🏭
 
-At the Zero Downtime Hackathon by @WeMakeDevs in San Francisco, we shipped
-**Defex Watch** — a self-healing web data pipeline where the app is just the
-test run, and the factory around it is the real product.
+This weekend at the Zero Downtime Hackathon by @WeMakeDevs in San Francisco we
+built Defex Watch — a price/stock monitor where the app was honestly the easy
+part. The interesting part is what happens when a source site ships a redesign:
 
-What happens when a source site redesigns its page:
+🔎 the pipeline notices (every row is schema-validated, and "scraper broken"
+fires as a real OpenTelemetry event in @SigNoz — an alert goes off)
 
-🔎 The pipeline notices — every scraped row is validated against a schema, and
-`scraper.broken` fires as a first-class OpenTelemetry event, not a log line
+🔧 it heals itself — the extraction selectors get re-derived from the new
+page, and the fix lands as a git diff you can actually review
 
-🔧 It heals itself — extraction selectors are re-derived from the new DOM (a
-heuristic engine, with Claude Code and @Bright Data's own AI heal as
-escalation), and the fix lands as a reviewable git diff
+✋ and here's our favorite part: the fixed data does NOT ship. It sits in
+quarantine until a human clicks "Approve Repaired Scraper" in @Port. We made
+that gate real — you can't skip it.
 
-✋ It asks permission — the repaired data is quarantined behind exit code 3
-until a human clicks "Approve Repaired Scraper" in @Port
+The data comes in through @Bright Data (their Scraper Studio AI literally
+built our collector from one English sentence, and everything runs from the
+terminal — we never opened a dashboard).
 
-📊 And you can watch all of it — traces, metrics, and logs in @SigNoz, with an
-alert that fires the moment a scraper breaks
+Best moment of the day: our first live scrape failed schema validation
+because of an encoding bug in price parsing. The factory caught it, flagged
+it, and that failure is now part of our demo. That's the whole point.
 
-The best part: `make demo` runs the whole story — break, detect, heal,
-approve, release — end to end, twice in a row, unrehearsed.
-
-Stack: Bright Data Scraper Studio + Web Unlocker (terminal-only, config pinned
-in CLAUDE.md so any coding agent picks it up) · SigNoz Cloud (dashboard +
-alerting) · Port (workspace-as-code: blueprints, approval action, and control
-room built by one idempotent script) · Python + Claude Code.
+`make demo` runs the entire story — break, detect, heal, approve, release —
+twice in a row, unrehearsed.
 
 Repo: github.com/nurazizdev/self-healing-factory
 
-#ZeroDowntimeHackathon #WeMakeDevs #BrightData #SigNoz #Port #AI #WebScraping #Observability
+#ZeroDowntimeHackathon #WeMakeDevs #BrightData #SigNoz #Port #WebScraping #Observability
 
 ---
 
-Tips before posting: attach 2-3 screenshots (SigNoz dashboard, Port control
-room, the green terminal end-state) or a 30s clip of the demo; tag the
-sponsor company pages and Adam + Kewin from Bright Data.
+Before posting: attach 2-3 screenshots (SigNoz dashboard, Port control room,
+green terminal) or a short clip, and tag Adam and Kewin from Bright Data.
