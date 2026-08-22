@@ -13,7 +13,7 @@ Built at the Zero Downtime Hackathon (Bright Data / Port / SigNoz, San Francisco
 ## The loop
 
 ```
-  bdata scraper run          ->  raw JSON
+  brightdata scraper run     ->  raw JSON
          |
          v
   pydantic schema validate   ->  clean?  --yes-->  SQLite  ->  FastAPI  ->  app
@@ -69,10 +69,10 @@ via `bdata scraper create|run|heal`, with the collector id and usage pinned in
 `CLAUDE.md` so the coding agent reuses the scraper across sessions instead of
 rebuilding one every time. Never the web dashboard.
 
-**SigNoz** is the operator panel. `pipeline/telemetry.py` emits three spans, four
-metrics, and, critically, `scraper.broken` / `scraper.repaired` as first-class span
-events rather than log lines, so a judge can diagnose a failure from the dashboard
-alone. With no OTel endpoint configured it degrades to console, so the pipeline never
+**SigNoz** is the operator panel. `pipeline/telemetry.py` emits four spans, four
+metrics, OTel logs, and, critically, `scraper.broken` / `scraper.repaired` as
+first-class span events rather than log lines, so a judge can diagnose a failure
+from the dashboard alone. With no OTel endpoint configured it degrades to console, so the pipeline never
 dies because telemetry is down.
 
 **Port** is the control room. It catalogs the sources, scrapers, runs and incidents,
@@ -88,7 +88,7 @@ decides, Port records who decided.
 |---|---|---|
 | `heuristic` | re-derives CSS selectors from the changed DOM by matching content shape (price-like, stock-like, text-like) | default, deterministic, offline, never fails on camera |
 | `agent` | Claude Code headless rewrites `rules/<source>.json` from the new HTML | the agentic path; falls back to heuristic automatically |
-| `brightdata` | `bdata scraper heal <collector_id>` | real Scraper Studio sources |
+| `brightdata` | `brightdata scraper heal <collector_id>` + human `approve`/`--reject` | real Scraper Studio sources |
 
 ## Layout
 

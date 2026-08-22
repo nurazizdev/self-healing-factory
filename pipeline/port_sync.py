@@ -39,7 +39,7 @@ def _tok() -> str:
 def upsert(blueprint: str, entity: dict) -> dict:
     r = requests.post(
         f"{API}/v1/blueprints/{blueprint}/entities",
-        params={"upsert": "true", "create_missing_related_entities": "true"},
+        params={"upsert": "true", "merge": "true", "create_missing_related_entities": "true"},
         headers={"Authorization": f"Bearer {_tok()}"}, json=entity, timeout=8)
     r.raise_for_status()
     return r.json()

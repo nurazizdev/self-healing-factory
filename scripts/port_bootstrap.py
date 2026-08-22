@@ -86,7 +86,8 @@ def ensure_blueprint(bp: dict):
     if r.status_code == 200:
         r2 = requests.patch(f"{API}/v1/blueprints/{bp['identifier']}", headers=hdr(),
                             json=bp, timeout=8)
-        print(f"  blueprint {bp['identifier']}: updated ({r2.status_code})")
+        r2.raise_for_status()
+        print(f"  blueprint {bp['identifier']}: updated")
     else:
         r2 = requests.post(f"{API}/v1/blueprints", headers=hdr(), json=bp, timeout=8)
         r2.raise_for_status()
@@ -96,9 +97,11 @@ def ensure_blueprint(bp: dict):
 def ensure_action():
     r = requests.get(f"{API}/v1/actions/{APPROVE_ACTION['identifier']}", headers=hdr(), timeout=8)
     if r.status_code == 200:
-        r2 = requests.patch(f"{API}/v1/actions/{APPROVE_ACTION['identifier']}", headers=hdr(),
-                            json=APPROVE_ACTION, timeout=8)
-        print(f"  action approve_repaired_scraper: updated ({r2.status_code})")
+        # actions have no PATCH route in Port's API -- update is PUT
+        r2 = requests.put(f"{API}/v1/actions/{APPROVE_ACTION['identifier']}", headers=hdr(),
+                          json=APPROVE_ACTION, timeout=8)
+        r2.raise_for_status()
+        print("  action approve_repaired_scraper: updated")
         return
     r2 = requests.post(f"{API}/v1/actions", headers=hdr(), json=APPROVE_ACTION, timeout=8)
     if r2.status_code >= 300:

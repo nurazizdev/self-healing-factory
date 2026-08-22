@@ -7,7 +7,7 @@ ScraperStudioAdapter  - shells out to the Bright Data CLI. Used for real sources
                         Bright Data track prize wants a pure terminal workflow.
 """
 from __future__ import annotations
-import json, shlex, subprocess, sys
+import json, shlex, shutil, subprocess, sys
 import requests
 from bs4 import BeautifulSoup
 
@@ -84,7 +84,9 @@ class ScraperStudioAdapter:
     name = "scraper_studio"
 
     def _run(self, cmd: str) -> str:
-        proc = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=300)
+        argv = shlex.split(cmd)
+        argv[0] = shutil.which(argv[0]) or argv[0]  # resolves brightdata.cmd on Windows
+        proc = subprocess.run(argv, capture_output=True, text=True, timeout=300)
         if proc.returncode != 0:
             raise ExtractionFailure(
                 f"CLI exited {proc.returncode}\ncmd: {cmd}\nstderr: {proc.stderr[:800]}")
@@ -115,11 +117,14 @@ class ScraperStudioAdapter:
             stock_val = rec.get(fm.get("stock", ""), True)
             if isinstance(stock_val, str):
                 stock_val = stock_val.strip().lower() not in {"out of stock", "sold out", "no", "false", "0"}
+            price = rec.get(fm.get("price", "price"))
+            if isinstance(price, dict):        # Scraper Studio may return {value, currency, symbol}
+                price = price.get("value")
             out.append({
                 "name": rec.get(fm.get("name", "name")),
-                "price": rec.get(fm.get("price", "price")),
+                "price": price,
                 "in_stock": bool(stock_val),
-                "url": rec.get("url", rules["url"]),
+                "url": rec.get(fm.get("url", "url"), rules["url"]),
             })
         return out
 

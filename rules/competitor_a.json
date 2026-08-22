@@ -1,14 +1,16 @@
 {
   "source": "competitor_a",
-  "url": "REPLACE_WITH_REAL_URL",
+  "url": "https://webscraper.io/test-sites/e-commerce/allinone",
   "adapter": "scraper_studio",
   "version": 1,
   "collector_id": "",
-  "command": "bdata scraper run {collector_id} {url} --pretty",
+  "engine": "brightdata",
+  "command": "brightdata scraper run {collector_id} {url}",
   "field_map": {
-    "name": "title",
+    "name": "product_name",
     "price": "price",
-    "stock": "availability"
+    "stock": "stock_availability",
+    "url": "product_page_url"
   },
-  "notes": "Real source via Bright Data Scraper Studio. Fill collector_id after `bdata scraper create`."
+  "notes": "Real source via Bright Data Scraper Studio (AI-built collector, terminal-only). engine=brightdata routes self-heal through `brightdata scraper heal`, whose pending_answer state is the human approval gate."
 }

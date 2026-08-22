@@ -40,6 +40,7 @@ _ENABLED = False
 _tracer = None
 _meters: dict = {}
 _providers: list = []
+_pylogger = None
 
 try:
     if os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"):
@@ -50,6 +51,8 @@ try:
         from opentelemetry.sdk.metrics import MeterProvider
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
 
+        # keep a dead endpoint from stalling every CLI exit on flush retries
+        os.environ.setdefault("OTEL_EXPORTER_OTLP_TIMEOUT", "5")
         proto = os.getenv("OTEL_EXPORTER_OTLP_PROTOCOL", "grpc").lower()
         if proto.startswith("http"):
             from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
@@ -66,7 +69,32 @@ try:
             PeriodicExportingMetricReader(OTLPMetricExporter(), export_interval_millis=5000)])
         metrics.set_meter_provider(_mp)
         _providers = [_tp, _mp]
-        atexit.register(lambda: [p.shutdown() for p in _providers])
+
+        # third pillar: ship the same [otel:*] lines as OTel logs
+        try:
+            import logging
+            from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
+            from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
+            if proto.startswith("http"):
+                from opentelemetry.exporter.otlp.proto.http._log_exporter import OTLPLogExporter
+            else:
+                from opentelemetry.exporter.otlp.proto.grpc._log_exporter import OTLPLogExporter
+            _lp = LoggerProvider(resource=_res)
+            _lp.add_log_record_processor(BatchLogRecordProcessor(OTLPLogExporter()))
+            _pylogger = logging.getLogger("defex-watch")
+            _pylogger.setLevel(logging.INFO)
+            _pylogger.addHandler(LoggingHandler(logger_provider=_lp))
+            _providers.append(_lp)
+        except Exception as _le:
+            print(f"[telemetry] logs pillar unavailable ({_le})", file=sys.stderr)
+
+        def _shutdown_all():
+            for p in _providers:
+                try:
+                    p.shutdown()
+                except Exception:
+                    pass
+        atexit.register(_shutdown_all)
 
         _tracer = trace.get_tracer("defex-watch.pipeline")
         _m = metrics.get_meter("defex-watch.pipeline")
@@ -83,7 +111,13 @@ except Exception as e:
 
 def _log(kind, name, attrs=None):
     bits = " ".join(f"{k}={v}" for k, v in (attrs or {}).items())
-    print(f"[otel:{kind}] {name} {bits}".rstrip(), flush=True)
+    line = f"[otel:{kind}] {name} {bits}".rstrip()
+    print(line, flush=True)
+    if _pylogger is not None:
+        try:
+            _pylogger.info(line)
+        except Exception:
+            pass
 
 
 def _observe_latency(name, ms, attrs):

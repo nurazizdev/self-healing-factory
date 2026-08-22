@@ -25,8 +25,8 @@ mutate:         ## break the target page on purpose (structure v1 -> v2)
 restore:        ## put the page back to v1
 	$(PY) lab/server.py v1
 
-serve:          ## the app
-	$(PY) -m uvicorn app.main:app --port 8000 --reload
+serve:          ## the app (no --reload: on Windows it orphans a worker that holds the port)
+	$(PY) -m uvicorn app.main:app --port 8000
 
 status:
 	$(PY) -m pipeline.run status
@@ -40,6 +40,6 @@ port:           ## bootstrap the Port workspace (blueprints, action, catalog)
 demo:           ## the whole story, end to end, unattended
 	bash scripts/demo.sh
 
-clean:
-	rm -f data/watch.db data/raw/*.json lab/templates/_serving.html
-	rm -rf .rules_backup && git checkout rules/ 2>/dev/null || true
+clean:          ## reset all demo state (portable: works from PowerShell-invoked make too)
+	$(PY) -c "import pathlib,shutil; [p.unlink(missing_ok=True) for p in (pathlib.Path('data/watch.db'), pathlib.Path('lab/templates/_serving.html'))]; [p.unlink() for p in pathlib.Path('data/raw').glob('*.json')]; shutil.rmtree('.rules_backup', ignore_errors=True)"
+	git checkout -- rules/

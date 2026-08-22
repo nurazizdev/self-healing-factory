@@ -27,18 +27,21 @@ make scrape SOURCE=bookstore
 auth once, then reuse the collector across sessions. Never open the web dashboard.
 
 ```bash
-npx @brightdata/cli login              # or: npm i -g @brightdata/cli && bdata login
-bdata scraper create <url> "extract product name, price in USD, and stock status"
-bdata scraper run <collector_id> <url> --pretty
-bdata scraper heal <collector_id>
+npx -y -p @brightdata/cli brightdata login    # or: npm i -g @brightdata/cli
+brightdata scraper create <url> "extract product name, price in USD, and stock status"
+brightdata scraper run <collector_id> <url>
+brightdata scraper heal <collector_id> "<what changed>"
+brightdata scraper approve <collector_id>     # or --reject: the human gate on AI heals
 ```
 
-Pinned collectors (fill after `bdata scraper create`, then commit):
+Pinned collectors (committed, reuse these — do NOT create new ones):
 
 ```
-SCRAPER_STUDIO_COLLECTOR_ID=          # <- paste c_xxxxxxxx here
-COMPETITOR_A_USAGE="bdata scraper run $SCRAPER_STUDIO_COLLECTOR_ID <url> --pretty"
+SCRAPER_STUDIO_COLLECTOR_ID=<collector_id>   # webscraper.io e-commerce
+COMPETITOR_A_USAGE="brightdata scraper run <collector_id> https://webscraper.io/test-sites/e-commerce/allinone"
 ```
+
+To refresh the competitor data: `make scrape SOURCE=competitor_a`
 
 Free tier is 5,000 credits/month; Scraper Studio bills 1 credit per page load.
 `scraper create` can hit a 429 concurrency cap (max 3 parallel AI generations);

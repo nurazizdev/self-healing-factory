@@ -42,7 +42,9 @@ if __name__ == "__main__":
         set_version(sys.argv[1]); sys.exit(0)
     if not SERVING.exists():
         set_version("v1")
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("", PORT), H) as s:
+    # SO_REUSEADDR on Windows lets a second server silently double-bind the
+    # port; localhost-only bind also avoids the firewall consent popup on camera
+    socketserver.TCPServer.allow_reuse_address = (sys.platform != "win32")
+    with socketserver.TCPServer(("127.0.0.1", PORT), H) as s:
         print(f"lab target on http://localhost:{PORT}/lab  (ctrl-c to stop)")
         s.serve_forever()

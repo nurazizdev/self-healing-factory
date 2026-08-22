@@ -113,8 +113,11 @@ def agent_repair(source: str, rules: dict, html: str) -> tuple[bool, str]:
     if not claude_bin:
         return False, "agent: `claude` CLI not on PATH; use --engine heuristic"
     try:
+        # prompt goes via stdin, never argv: .cmd shims re-parse argv through
+        # cmd.exe, where page-controlled HTML becomes live metacharacters
         proc = subprocess.run(
-            [claude_bin, "-p", prompt, "--permission-mode", "acceptEdits"],
+            [claude_bin, "-p", "--permission-mode", "acceptEdits"],
+            input=prompt, cwd=str(sources.ROOT),
             capture_output=True, text=True, timeout=180)
     except FileNotFoundError:
         return False, "agent: `claude` CLI not on PATH; use --engine heuristic"

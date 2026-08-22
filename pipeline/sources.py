@@ -28,7 +28,7 @@ def save(source: str, rules: dict) -> pathlib.Path:
     p = RULES_DIR / f"{source}.json"
     BACKUP_DIR.mkdir(exist_ok=True)
     if p.exists():
-        ts = datetime.datetime.now().strftime("%H%M%S")
+        ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         shutil.copy(p, BACKUP_DIR / f"{source}.{ts}.json")
     rules["version"] = int(rules.get("version", 1)) + 1
     p.write_text(json.dumps(rules, indent=2) + "\n")

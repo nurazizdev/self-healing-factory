@@ -58,6 +58,9 @@ def cmd_scrape(args) -> int:
 def _scrape_inner(args) -> int:
     source = args.source
     rules = sources.load(source)
+    # CLI --engine wins; otherwise the rules file may pin one (real Bright Data
+    # sources need engine=brightdata because the CLI returns rows, not HTML)
+    engine = args.engine if args.engine != "heuristic" else rules.get("engine", "heuristic")
     try:
         rows, html = fetch(source)
     except Exception as e:
@@ -79,14 +82,21 @@ def _scrape_inner(args) -> int:
         if args.no_repair:
             return 2
 
-        ok, detail = repair_mod.attempt(source, rules, html, engine=args.engine)
-        if not ok:
-            store.record_run(source, "repair_failed", 0, detail[:300])
-            print(f"  repair did not succeed: {detail}", file=sys.stderr)
-            return 2 if "pending" not in detail.lower() else 3
+        # a bad repair (agent writes invalid JSON, network dies on re-fetch)
+        # must still end in a recorded, contracted state -- never a traceback
+        try:
+            ok, detail = repair_mod.attempt(source, rules, html, engine=engine)
+            if not ok:
+                store.record_run(source, "repair_failed", 0, detail[:300])
+                print(f"  repair did not succeed: {detail}", file=sys.stderr)
+                return 2 if "pending" not in detail.lower() else 3
 
-        rows, html = fetch(source)
-        good, rep = validate(source, rows)
+            rows, html = fetch(source)
+            good, rep = validate(source, rows)
+        except Exception as e:
+            store.record_run(source, "repair_failed", 0, f"repair blew up: {e}"[:300])
+            print(f"  repair blew up: {e}", file=sys.stderr)
+            return 2
         if rep.broken:
             store.record_run(source, "repair_failed", rep.valid_rows, "still broken after repair")
             return 2
@@ -94,7 +104,9 @@ def _scrape_inner(args) -> int:
                 rows_recovered=rep.valid_rows)
         t.incr(t.M_REPAIRS, source=source)
         store.record_run(source, "repaired", rep.valid_rows, detail[:300])
-        print(f"\n  *** SELF-HEALED: {source} recovered {rep.valid_rows} rows ***\n")
+        print(f"\n  *** SELF-HEALED: {source} recovered {rep.valid_rows} rows ***")
+        print("  data quarantined pending human approval: run `make approve`, then re-run scrape\n")
+        return 3  # frozen contract: repaired but awaiting approval. No ingest before a human decides.
 
     n = store.upsert(good)
     t.incr(t.M_ROWS, n, source=source)
@@ -113,8 +125,13 @@ def cmd_validate(args) -> int:
 def cmd_repair(args) -> int:
     rules = sources.load(args.source)
     ad = adapters.get(rules.get("adapter", "local"))
-    html = ad.fetch_html(rules) if hasattr(ad, "fetch_html") else None
-    ok, detail = repair_mod.attempt(args.source, rules, html, engine=args.engine)
+    with t.span(t.SPAN_RUN, source=args.source, stage="manual-repair"):
+        html = ad.fetch_html(rules) if hasattr(ad, "fetch_html") else None
+        ok, detail = repair_mod.attempt(args.source, rules, html, engine=args.engine)
+        if ok:
+            t.event(t.EVENT_REPAIRED, source=args.source, detail=detail[:200])
+            t.incr(t.M_REPAIRS, source=args.source)
+            store.record_run(args.source, "repaired", 0, detail[:300])
     print(detail)
     return 0 if ok else 2
 
