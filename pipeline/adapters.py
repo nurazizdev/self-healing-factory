@@ -47,6 +47,30 @@ class LocalAdapter:
         return out
 
 
+# ------------------------------------------------------------- unlocker ----
+class UnlockerAdapter(LocalAdapter):
+    """Fetches through Bright Data's Web Unlocker API, extracts with the same
+    version-controlled CSS rules as LocalAdapter. Real sites, real proxy
+    network, terminal-only workflow -- and the same self-heal loop applies."""
+    name = "unlocker"
+
+    def fetch_html(self, rules: dict) -> str:
+        import os
+        key = os.getenv("BRIGHTDATA_API_KEY", "").strip()
+        if not key:
+            raise ExtractionFailure("BRIGHTDATA_API_KEY missing in .env")
+        r = requests.post(
+            "https://api.brightdata.com/request",
+            headers={"Authorization": f"Bearer {key}"},
+            json={"zone": os.getenv("BRIGHTDATA_ZONE", "web_unlocker1"),
+                  "url": rules["url"], "format": "raw"},
+            timeout=60)
+        if r.status_code != 200:
+            raise ExtractionFailure(f"Web Unlocker {r.status_code}: {r.text[:300]}")
+        r.encoding = "utf-8"  # unlocker passthrough often lacks a charset header
+        return r.text
+
+
 # --------------------------------------------------------- scraper studio ----
 class ScraperStudioAdapter:
     """Wraps `bdata scraper run <collector_id> <url> --pretty`.
@@ -121,4 +145,5 @@ class ScraperStudioAdapter:
 
 
 def get(name: str):
-    return {"local": LocalAdapter(), "scraper_studio": ScraperStudioAdapter()}[name]
+    return {"local": LocalAdapter(), "unlocker": UnlockerAdapter(),
+            "scraper_studio": ScraperStudioAdapter()}[name]

@@ -69,5 +69,17 @@ def report_run(source: str, status: str, rows: int, detail: str = ""):
                 "properties": {"status": inc_status, "last_detail": detail[:250], "at": _now()},
                 "relations": {"data_source": source},
             })
+        elif status == "ok":
+            # a clean run closes the source's incident if one is still open
+            r = requests.get(f"{API}/v1/blueprints/incident/entities/inc-{source}",
+                             headers={"Authorization": f"Bearer {_tok()}"}, timeout=8)
+            if r.status_code == 200 and r.json().get("entity", {}) \
+                    .get("properties", {}).get("status") == "open":
+                upsert("incident", {
+                    "identifier": f"inc-{source}",
+                    "title": f"{source} scraper incident",
+                    "properties": {"status": "resolved", "at": _now()},
+                    "relations": {"data_source": source},
+                })
     except Exception as e:
         print(f"[port] sync skipped: {e}", file=sys.stderr)

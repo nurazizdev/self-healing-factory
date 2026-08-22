@@ -1,0 +1,13 @@
+{
+  "source": "bookstore",
+  "url": "https://books.toscrape.com/",
+  "adapter": "unlocker",
+  "version": 1,
+  "selectors": {
+    "row": "article.product_pod",
+    "name": "h3 a",
+    "price": "p.price_color",
+    "stock": "p.instock.availability"
+  },
+  "notes": "Real external site fetched through Bright Data Web Unlocker (zone web_unlocker1). Same rules/heal machinery as the lab source."
+}

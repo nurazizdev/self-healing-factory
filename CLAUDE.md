@@ -10,9 +10,21 @@ A self-healing market/BOM monitor. Scrapes competitor and supplier pages, valida
 every row against a schema, detects when a source page's structure changes, repairs
 its own extraction rules, and emits the whole story as OpenTelemetry.
 
-## Scraper rules (Bright Data Scraper Studio)
+## Scraper rules (Bright Data)
 
-Auth once, then reuse the collector across sessions. Never open the web dashboard.
+Two Bright Data paths, both terminal-only. Zone + key live in `.env`
+(`BRIGHTDATA_API_KEY`, `BRIGHTDATA_ZONE=web_unlocker1`).
+
+**Web Unlocker API** (live now): sources with `"adapter": "unlocker"` in
+`rules/<source>.json` fetch through `https://api.brightdata.com/request` and
+extract with the version-controlled CSS selectors. Refresh the real data with:
+
+```bash
+make scrape SOURCE=bookstore
+```
+
+**Scraper Studio CLI** (`"adapter": "scraper_studio"`):
+auth once, then reuse the collector across sessions. Never open the web dashboard.
 
 ```bash
 npx @brightdata/cli login              # or: npm i -g @brightdata/cli && bdata login

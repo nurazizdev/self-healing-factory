@@ -31,10 +31,11 @@ class Listing(BaseModel):
     @classmethod
     def _coerce_price(cls, v):
         if isinstance(v, str):
-            cleaned = v.replace("$", "").replace(",", "").replace("USD", "").strip()
-            if not cleaned:
-                raise ValueError("empty price")
-            return float(cleaned)
+            import re
+            m = re.search(r"\d[\d,]*\.?\d*", v)
+            if not m:
+                raise ValueError(f"no number in price {v!r}")
+            return float(m.group().replace(",", ""))
         return v
 
 
