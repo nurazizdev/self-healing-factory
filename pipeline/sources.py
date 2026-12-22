@@ -5,7 +5,9 @@ Self-healing = rewriting that JSON, committing it, and re-running. That is the
 whole point: the repair is an artifact, not a vibe.
 """
 from __future__ import annotations
-import json, pathlib, shutil, datetime
+import json, pathlib, shutil, datetime, os
+
+from dotenv import load_dotenv
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RULES_DIR = ROOT / "rules"
@@ -20,7 +22,11 @@ def load(source: str) -> dict:
     p = RULES_DIR / f"{source}.json"
     if not p.exists():
         raise SystemExit(f"no rules for source '{source}'. have: {list_sources()}")
-    return json.loads(p.read_text())
+    rules = json.loads(p.read_text())
+    if source == "competitor_a":
+        load_dotenv(ROOT / ".env")
+        rules["collector_id"] = os.getenv("SCRAPER_STUDIO_COLLECTOR_ID", "").strip()
+    return rules
 
 
 def save(source: str, rules: dict) -> pathlib.Path:
@@ -31,5 +37,8 @@ def save(source: str, rules: dict) -> pathlib.Path:
         ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
         shutil.copy(p, BACKUP_DIR / f"{source}.{ts}.json")
     rules["version"] = int(rules.get("version", 1)) + 1
-    p.write_text(json.dumps(rules, indent=2) + "\n")
+    saved = dict(rules)
+    if source == "competitor_a":
+        saved["collector_id"] = ""
+    p.write_text(json.dumps(saved, indent=2) + "\n")
     return p

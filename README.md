@@ -62,9 +62,8 @@ and fill in the keys (each one is explained in the file).
 **Bright Data** — two integrations, both driven from the terminal only.
 `bookstore` fetches a real site through the Web Unlocker API and extracts with
 our versioned CSS rules. `competitor_a` runs a Scraper Studio collector that
-Bright Data's AI built from one English sentence (`<collector_id>` —
-pinned in `CLAUDE.md` and `rules/competitor_a.json` so a coding assistant
-reuses it instead of making a new one). When that source breaks, the heal goes
+you configure with `SCRAPER_STUDIO_COLLECTOR_ID` in your local `.env`.
+When that source breaks, the heal goes
 through `brightdata scraper heal`, and its pending-approval state is exactly
 the human gate we surface in Port.
 

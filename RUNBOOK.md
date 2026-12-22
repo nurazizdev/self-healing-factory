@@ -17,10 +17,9 @@ Expected demo narrative: healthy run → page mutates → `scraper.broken` →
 self-heal recovers 5 rows → **exit 3, data quarantined** → human approval
 (`release.approved`) → green release run → status + `git diff rules/`.
 
-## Bright Data (done — reuse, don't recreate)
+## Bright Data
 
-Collector `<collector_id>` is pinned in `CLAUDE.md` and
-`rules/competitor_a.json`. Refresh real data with:
+Set `SCRAPER_STUDIO_COLLECTOR_ID` in your local `.env` to use the optional collector.
 
 ```bash
 make scrape SOURCE=competitor_a    # Scraper Studio collector
@@ -32,7 +31,7 @@ To add a new source: `brightdata scraper create <url> "<plain english>"`, copy
 Login (once per machine): `npx -y -p @brightdata/cli brightdata login`.
 
 **On camera:** open a FRESH Claude Code session in the repo and type only
-`refresh the competitor data` — it reads CLAUDE.md and runs the pinned collector
+`refresh the competitor data` — it reads CLAUDE.md and runs the configured collector
 unprompted. That is a named judging bullet.
 
 ## The video

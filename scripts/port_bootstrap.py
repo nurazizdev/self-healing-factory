@@ -97,7 +97,7 @@ SERVICES = [
     ("factory-pipeline", "python -m pipeline.run", "worker", "scrape -> validate -> heal -> store CLI"),
     ("lab-target", "http://127.0.0.1:8099/lab", "api", "controlled break/heal target for demos"),
     ("signoz", "https://cuddly-kite.us2.signoz.cloud", "external", "traces, metrics, logs, dashboard + alert"),
-    ("brightdata", "zone web_unlocker1 + collector <collector_id>", "external", "Web Unlocker + Scraper Studio"),
+    ("brightdata", "Web Unlocker and Scraper Studio", "external", "Web Unlocker + Scraper Studio"),
 ]
 
 

@@ -95,6 +95,8 @@ class ScraperStudioAdapter:
 
     def extract(self, rules: dict, html: str | None = None) -> list[dict]:
         cid = rules.get("collector_id", "").strip()
+        if not cid and rules.get("source") == "competitor_a":
+            raise ExtractionFailure("Set SCRAPER_STUDIO_COLLECTOR_ID in your local .env")
         if not cid:
             raise ExtractionFailure(
                 f"rules/{rules['source']}.json has no collector_id. "

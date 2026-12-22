@@ -34,12 +34,7 @@ brightdata scraper heal <collector_id> "<what changed>"
 brightdata scraper approve <collector_id>     # or --reject: the human gate on AI heals
 ```
 
-Pinned collectors (committed, reuse these — do NOT create new ones):
-
-```
-SCRAPER_STUDIO_COLLECTOR_ID=<collector_id>   # webscraper.io e-commerce
-COMPETITOR_A_USAGE="brightdata scraper run <collector_id> https://webscraper.io/test-sites/e-commerce/allinone"
-```
+Set `SCRAPER_STUDIO_COLLECTOR_ID` in the local `.env` file. Keep the identifier out of Git.
 
 To refresh the competitor data: `make scrape SOURCE=competitor_a`
 
